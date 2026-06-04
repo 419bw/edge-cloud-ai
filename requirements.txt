@@ -1,0 +1,10 @@
+# 一键安装所有依赖
+# 推荐分模块装：
+#   pip install -r requirements/edge.txt        # 边端
+#   pip install -r requirements/cloud.txt       # 云端
+#   pip install -r requirements/dashboard.txt   # dashboard
+
+# 或者一次全装：
+-r requirements/edge.txt
+-r requirements/cloud.txt
+-r requirements/dashboard.txt

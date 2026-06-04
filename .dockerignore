@@ -1,0 +1,50 @@
+# 不要复制进镜像的文件
+.git/
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 测试和文档
+tests/
+docs/
+reports/
+*.md
+!README.md
+
+# 模型权重（避免镜像过大）
+models/
+*.pt
+*.onnx
+*.om
+*.weights
+
+# 数据
+data/
+*.db
+*.sqlite3
+*.log
+logs/
+
+# 编辑器
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 环境变量
+.env
+.env.local
+
+# 临时文件
+*.swp
+*.swo
+*~

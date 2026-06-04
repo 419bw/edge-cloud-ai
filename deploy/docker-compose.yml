@@ -1,0 +1,164 @@
+# 边云协同系统 - 一键 Docker Compose
+# 用法：cd deploy && docker compose up -d --build
+#
+# 服务清单：
+#   1. emqx       - MQTT broker (1883)
+#   2. chroma     - 向量数据库 (8000)
+#   3. agent      - 云端 LLM Agent (FastAPI :9000)
+#   4. dashboard  - Streamlit 管理平台 (:8501)
+#   5. edge       - 边缘模拟器 (YOLOv8 + MJPEG :8000)
+#
+# 完成后访问：
+#   - Dashboard  http://localhost:8501
+#   - 视频流     http://localhost:8000/video_feed
+#   - Cloud API  http://localhost:9000/health
+#   - EMQX 控制台 http://localhost:18083 (admin/public)
+
+version: "3.8"
+
+# 共享网络
+networks:
+  edge-cloud-net:
+    driver: bridge
+
+# 共享卷
+volumes:
+  emqx-data:
+  emqx-log:
+  chroma-data:
+  events-db:
+
+services:
+  # ==================== EMQX MQTT Broker ====================
+  emqx:
+    image: emqx/emqx:5.6
+    container_name: edge-cloud-emqx
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+      - "8083:8083"
+      - "18083:18083"
+    environment:
+      EMQX_ALLOW_ANONYMOUS: "true"
+      EMQX_DASHBOARD__DEFAULT_PASSWORD: "public"
+    volumes:
+      - emqx-data:/opt/emqx/data
+      - emqx-log:/opt/emqx/log
+    networks:
+      - edge-cloud-net
+    healthcheck:
+      test: ["CMD", "emqx", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==================== Chroma 向量库 ====================
+  chroma:
+    image: chromadb/chroma:0.5.4
+    container_name: edge-cloud-chroma
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma-data:/chroma/chroma
+    environment:
+      ANONYMIZED_TELEMETRY: "False"
+      ALLOW_RESET: "True"
+    networks:
+      - edge-cloud-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/api/v1/heartbeat || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ==================== 云端 Agent (FastAPI) ====================
+  agent:
+    build:
+      context: ..
+      dockerfile: cloud/Dockerfile
+    image: edge-cloud/agent:latest
+    container_name: edge-cloud-agent
+    restart: unless-stopped
+    depends_on:
+      emqx:
+        condition: service_healthy
+      chroma:
+        condition: service_healthy
+    ports:
+      - "9000:9000"
+    environment:
+      PYTHONPATH: /app
+      MQTT_HOST: emqx
+      MQTT_PORT: "1883"
+      CHROMA_HOST: chroma
+      CHROMA_PORT: "8000"
+      CHROMA_PERSIST_DIR: /app/cloud/data/chroma_db
+      SENSENOVA_API_KEY: "${SENSENOVA_API_KEY:-}"
+      SENSENOVA_BASE_URL: "${SENSENOVA_BASE_URL:-https://token.sensenova.cn/v1}"
+      SENSENOVA_MODEL: "${SENSENOVA_MODEL:-sensenova-6.7-flash-lite}"
+      TAVILY_API_KEY: "${TAVILY_API_KEY:-}"
+    env_file:
+      - .env
+    volumes:
+      - events-db:/app/cloud/data
+    networks:
+      - edge-cloud-net
+
+  # ==================== Streamlit Dashboard ====================
+  dashboard:
+    build:
+      context: ..
+      dockerfile: dashboard/Dockerfile
+    image: edge-cloud/dashboard:latest
+    container_name: edge-cloud-dashboard
+    restart: unless-stopped
+    depends_on:
+      - agent
+    ports:
+      - "8501:8501"
+    volumes:
+      # 挂载源码实现热重载（改 dashboard 代码不用重建）
+      - ../shared:/app/shared:ro
+      - ../dashboard:/app/dashboard:ro
+    environment:
+      PYTHONPATH: /app
+      CLOUD_API_URL: "http://agent:9000"
+      MQTT_HOST: emqx
+      MQTT_PORT: "1883"
+      EDGE_HOST: edge
+      EDGE_PORT: "8000"
+    networks:
+      - edge-cloud-net
+
+  # ==================== 边缘模拟器 (PC 模式) ====================
+  edge:
+    build:
+      context: ..
+      dockerfile: edge/Dockerfile
+    image: edge-cloud/edge:latest
+    container_name: edge-cloud-edge
+    restart: unless-stopped
+    depends_on:
+      - emqx
+    ports:
+      - "8000:8000"  # MJPEG 视频流
+    volumes:
+      # 挂载 demo 视频（必需，否则容器内没视频会崩溃）
+      - ../scripts/demo_data:/app/scripts/demo_data:ro
+      # 挂载 YOLO 模型（避免容器内重新下载）
+      - ../models:/app/models:ro
+    environment:
+      PYTHONPATH: /app
+      EDGE_BACKEND: pc
+      EDGE_DEVICE_ID: "${EDGE_DEVICE_ID:-edge-sim-01}"
+      ENABLE_MQTT: "1"
+      ENABLE_VIDEO_SERVER: "1"
+      ENABLE_SCHEDULER: "1"
+      SHOW_WINDOW: "0"
+      MQTT_HOST: emqx
+      MQTT_PORT: "1883"
+      # 告警节流：5 秒最多 1 次，避免刷爆云端 LLM RPM
+      EDGE_ALERT_MIN_INTERVAL_S: "${EDGE_ALERT_MIN_INTERVAL_S:-5.0}"
+    networks:
+      - edge-cloud-net

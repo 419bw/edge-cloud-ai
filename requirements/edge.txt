@@ -1,0 +1,23 @@
+# 边端依赖（PC 模式）
+# Atlas 模式需要额外装 acllite（板子官方包），见 edge/README.md
+
+# 视频/图像
+opencv-python>=4.9.0
+numpy>=1.26
+
+# YOLO 推理（PC 模式用）
+ultralytics>=8.2.0
+
+# MQTT 客户端
+paho-mqtt>=2.0.0
+
+# 视频流服务
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.9
+
+# 系统监控
+psutil>=5.9.0
+
+# 数据模型
+pydantic>=2.5.0

@@ -1,0 +1,19 @@
+# Streamlit Dashboard 依赖
+
+streamlit>=1.35.0
+streamlit-autorefresh>=1.0.1
+streamlit-extras>=0.4.0
+
+# 调云端 API
+requests>=2.31.0
+httpx>=0.27.0
+
+# 订阅 MQTT 告警
+paho-mqtt>=2.0.0
+
+# 图表
+plotly>=5.18.0
+pandas>=2.2.0
+
+# 数据处理
+Pillow>=10.0.0

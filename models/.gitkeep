@@ -1,0 +1,3 @@
+# 模型权重目录
+# yolov8n.pt 在第一次运行时会由 ultralytics 自动从网络下载
+# Atlas 的 yolov8n_bs1_fp16.om 需要跑 scripts/convert_yolov8_to_om.sh 转换

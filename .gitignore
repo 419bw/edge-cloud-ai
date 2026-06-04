@@ -48,3 +48,9 @@ htmlcov/
 # 演示视频
 scripts/demo_data/*.mp4
 scripts/demo_data/*.avi
+
+# 用户上传的测试图片（含个人信息）
+scripts/demo_data/微信*.jpg
+scripts/demo_data/keys/*.jpg
+
+scripts/demo_data/keyframes/
